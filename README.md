@@ -254,6 +254,8 @@ conda activate MEA
 python mea-pipeline/scripts/organoid_gui.py MEA_FINAL/<prefix>/pipeline/sort/<prefix>
 ```
 
+![organoid_gui.py: four organoids outlined on one chip's unit map](docs/organoid_gui.png)
+
 Each unit is a dot at its peak electrode; active good/mua units are coloured
 by TTX / baseline rate (blue: silenced by TTX), others are grey. The map is in
 electrode coordinates; match it to the chip photo yourself.
