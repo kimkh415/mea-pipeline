@@ -41,7 +41,10 @@ def _provenance(store):
             meta = json.loads(f.read_text())
         except json.JSONDecodeError:
             pass
-    return {"source": meta.get("source"),
+    rec = store.name[:-4]
+    return {"chip": meta.get("chip") or rec,               # never NaN: pivot_table drops NaN index rows
+            "organoid": meta.get("organoid") or "",
+            "source": meta.get("source"),
             "n_cluster_original": meta.get("n_cluster_original"),
             "entered_at": meta.get("produced_by")}
 
@@ -113,7 +116,7 @@ def public_names(long):
 
 
 # Leading columns of the wide table
-INDEX_COLS = ["recording", "condition", "treatment",
+INDEX_COLS = ["recording", "chip", "organoid", "condition", "treatment",
               "t_start_s", "t_end_s", "n_units"]
 
 

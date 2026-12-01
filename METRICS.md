@@ -105,6 +105,11 @@ Network bursts are sorted into groups ("families") of events that look
 alike: similar length, height and set of units. Each family gets its own
 columns, `family1.`, `family2.`, ….
 
+Each family has its own *participants*: the units that reliably fire in
+that family's events (same test as for all events, on this family's events
+only). Values per unit below are over these units. Families are numbered
+by participants, most first: `family1` is the family most units join.
+
 - **`families.n_cluster`**: how many families.
 - **`families.quality`**: 2 = the split into families is clearly real, 1 = a
   smaller split is, 0 = there is just one kind of event.
@@ -116,11 +121,12 @@ columns, `family1.`, `family2.`, ….
   event (Hz).
 - **`familyN.height`**: how sharp the event's peak is.
 - **`familyN.nSpikes.mean`**: spikes each participating unit fires per event.
-- **`familyN.neuronsAct`**: share of participating units that join a given
-  event.
+- **`familyN.neuronsAct`**: share of the family's participants that fire in
+  a given event: whole-family events (≈ 1) or partial ones.
 - **`familyN.delay`**: how long after the event starts each unit fires its
   first spike (ms): who leads, who follows.
 - **`familyN.distance`**: how spread out in time the units' spikes are
   around the peak (ms): tight or smeared events.
-- **`familyN.nNeuron.*`**: how many units take part, in all events and in this
-  family.
+- **`familyN.nNeuron.*`**: how many units take part, in all events
+  (`totalBurst`) and in this family (`Burst`); `normBurst` = this family's
+  share of them.

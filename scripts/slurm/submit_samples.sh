@@ -4,6 +4,8 @@
 #
 #   bash submit_samples.sh SAMPLES.tsv --dry-run   # check every line, submit nothing
 #   bash submit_samples.sh SAMPLES.tsv             # one submit_recording.sh per line
+#   MEA_SORT_ONLY=1 bash submit_samples.sh SAMPLES.tsv    # chips with several organoids: sort only
+#   bash submit_samples.sh SAMPLES.tsv --organoids # then metrics per organoid (organoids.json)
 #
 # SAMPLES.tsv: one recording per line, tab-separated, header optional:
 #
@@ -18,12 +20,13 @@
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-usage="usage: bash submit_samples.sh SAMPLES.tsv [--dry-run] [--scratch DIR] [--final DIR]"
+usage="usage: bash submit_samples.sh SAMPLES.tsv [--dry-run] [--organoids] [--scratch DIR] [--final DIR]"
 
-LIST=""; DRY=0; ARG_SCRATCH=""; ARG_FINAL=""
+LIST=""; DRY=0; ORG=0; ARG_SCRATCH=""; ARG_FINAL=""
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --dry-run|-n) DRY=1 ;;
+        --organoids) ORG=1 ;;
         --scratch) ARG_SCRATCH="${2:?--scratch needs a directory}"; shift ;;
         --final)   ARG_FINAL="${2:?--final needs a directory}"; shift ;;
         -*) echo "unknown option: $1" >&2; echo "$usage" >&2; exit 2 ;;
@@ -77,6 +80,8 @@ echo "scratch   $MEA_SCRATCH   ($SRC_SCRATCH)"
 echo "final     $MEA_FINAL   ($SRC_FINAL)"
 echo "logs      $PROJECT/logs"
 [[ $DRY -eq 1 ]] && echo "MODE      dry run -- nothing will be submitted"
+[[ $ORG -eq 1 ]] && echo "MODE      organoids: split each archived sort by organoids.json, metrics per organoid"
+[[ -n "${MEA_SORT_ONLY:-}" ]] && echo "MODE      sort only: archive the sort, no downstream"
 echo
 
 # .brw files required per recording; 1 for single-condition runs
@@ -104,6 +109,22 @@ while IFS= read -r line || [[ -n "$line" ]]; do
         echo "  ERROR: $prefix is listed twice; it would overwrite itself"; bad=$((bad+1)); echo; continue
     fi
     seen="$seen$prefix"$'\n'
+    # Organoids: needs the archived sort and its map, not the .brw files
+    if [[ $ORG -eq 1 ]]; then
+        map="$MEA_FINAL/$prefix/pipeline/sort/$prefix/organoids.json"
+        if [[ ! -f "$map" ]]; then
+            echo "  ERROR: no organoid map at $map (draw it with scripts/organoid_gui.py)"
+            bad=$((bad+1)); echo; continue
+        fi
+        python3 -c 'import json, sys
+d = json.load(open(sys.argv[1]))
+for o in d["organoids"]: print("  organoid   %10s  %5d units" % (o["id"], len(o["clusters"])))
+print("  unassigned %16d units" % len(d.get("unassigned", [])))' "$map"
+        if [[ $DRY -eq 0 ]]; then
+            MEA_ORGANOIDS=1 MEA_SESSION="$directory" MEA_STEM="$prefix" bash "$HERE/submit_recording.sh"
+        fi
+        ok=$((ok+1)); echo; continue
+    fi
     if [[ ! -d "$directory" ]]; then
         echo "  ERROR: no such directory"; bad=$((bad+1)); echo; continue
     fi

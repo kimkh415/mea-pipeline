@@ -22,17 +22,20 @@ or with a baseline only, also run ([below](#without-ttx-or-baseline-only)).
 5. **Output:** per recording, 10 diagnostic PDFs (9 without TTX) and a metrics
    table; across recordings, one table.
 
-**Contents:** [Setup](#setup-on-the-hpc) · [Configure](#configure-a-project) · [Run](#run) · [Output](#output) · [Metrics](#metrics) · [Analysis only](#analysis-only-no-sorting) · [Common problems](#common-problems)
+Chips with several organoids are sorted once, then measured per organoid
+([below](#several-organoids-on-one-chip)).
+
+**Contents:** [Setup](#setup-on-the-hpc) · [Configure](#configure-a-project) · [Run](#run) · [Output](#output) · [Several organoids](#several-organoids-on-one-chip) · [Metrics](#metrics) · [Analysis only](#analysis-only-no-sorting) · [Common problems](#common-problems)
 
 ## Setup on the HPC
 
 Once, on FAS RC.
 
-1. Save `mea-pipeline-v1.2.0.tar.gz` in the directory where you want the
+1. Save `mea-pipeline-v1.3.0.tar.gz` in the directory where you want the
    pipeline, and extract it:
 
    ```bash
-   tar zxf mea-pipeline-v1.2.0.tar.gz          # creates mea-pipeline/
+   tar zxf mea-pipeline-v1.3.0.tar.gz          # creates mea-pipeline/
    ```
 
 2. Get a GPU session:
@@ -202,6 +205,8 @@ mea compile --input $MEA_FINAL --out compiled --samples sample_info.csv
 ```
 
 writes `compiled/compiled.wide.csv`: one row per recording × condition.
+`chip` and `organoid` follow `recording`: for a whole chip, `chip` is the
+recording and `organoid` is blank.
 `--samples` is optional: a CSV with a `recording` column (the prefix) and any
 columns you want next to it, which you can then filter and group on:
 
@@ -228,6 +233,72 @@ recording,genotype,line,batch
 | `electrode_scatter` | Kept units on the array, sized by rate |
 
 </details>
+
+## Several organoids on one chip
+
+All organoids on a chip are sorted together; each is then measured as its own
+recording, `<prefix>_<id>`, so network metrics never mix organoids. QC and
+metrics are the same as for a whole chip.
+
+**1. Sort only** (HPC): one GPU job per chip sorts and archives, no metrics.
+
+```bash
+MEA_SORT_ONLY=1 bash /path/to/mea-pipeline/scripts/slurm/submit_samples.sh samples.tsv
+```
+
+**2. Draw and analyse** (your computer, with the lab share mounted and `mea`
+installed as in [Analysis only](#analysis-only-no-sorting)):
+
+```bash
+conda activate MEA
+python mea-pipeline/scripts/organoid_gui.py MEA_FINAL/<prefix>/pipeline/sort/<prefix>
+```
+
+Each unit is a dot at its peak electrode; active good/mua units are coloured
+by TTX / baseline rate (blue: silenced by TTX), others are grey. The map is in
+electrode coordinates; match it to the chip photo yourself.
+
+| | |
+|---|---|
+| click | add a point; click the first point to close the region |
+| type, Enter | the region's ID, e.g. `45` (empty: `org1`, `org2`, ...) |
+| `r`, click a region | rename it |
+| `u` | remove the last region |
+| `s` | save `organoids.json` and `organoids.png` next to the sort |
+| **Save and run analysis** | save, split the sort, then QC, metrics and figures per organoid, and one table |
+| `q` | quit (twice if unsaved, or to stop a running analysis) |
+
+IDs use letters, digits, `-` and `_`. Regions may not overlap. Units outside
+every region are left out of every organoid; they stay in the chip's sort.
+Reopening the folder loads the saved regions.
+
+While the analysis runs, the side panel lists each organoid's state and the 10
+steps with their results (units kept, figures, network bursts) and times; the
+bottom row says what the current step does (in step 8, which condition and
+which metrics). A few minutes per chip. Organoids with fewer
+than 5 units kept are flagged: their network metrics are not meaningful.
+
+Results go to `MEA_FINAL/<prefix>/organoids/`:
+
+```
+split/<prefix>_<id>/          each organoid's share of the sort
+results/<prefix>_<id>.mea/    store and figures/, as in Output
+results/compiled/             compiled.wide.csv, one row per organoid x condition
+run.log                       the full mea run output
+```
+
+Running again replaces this chip's organoid results. `--results DIR` writes
+elsewhere; `--run` does steps 2-10 without a window, from the saved map.
+
+**On the cluster instead** (many chips): after step 2's `s`,
+
+```bash
+bash /path/to/mea-pipeline/scripts/slurm/submit_samples.sh samples.tsv --organoids --dry-run   # IDs and unit counts
+bash /path/to/mea-pipeline/scripts/slurm/submit_samples.sh samples.tsv --organoids
+```
+
+runs one CPU job per chip; each organoid gets `MEA_FINAL/<prefix>_<id>/`, laid
+out as [Output](#output).
 
 ## Metrics
 
@@ -294,7 +365,7 @@ metric tells you, in plain words: [METRICS.md](METRICS.md).
 | `network.background_fraction` | Median fraction of units active outside events |
 | `network.background_flag` | 1 = background high enough that chance overlap could pass as events |
 
-**Network burst families**: events grouped into families of similar events, one block per family (`family1.`, `family2.`, …).
+**Network burst families**: events grouped into families of similar events, one block per family (`family1.`, `family2.`, …). A family's *participants* are the units that pass the participation test on that family's events alone (with one family: all participants); the per-unit values below are over them. Families are numbered by participants, most first (ties: more events first).
 
 | Metric | Meaning |
 |---|---|
@@ -306,12 +377,12 @@ metric tells you, in plain words: [METRICS.md](METRICS.md).
 | `familyN.amplitude.mean`, `.cv` | Firing rate of participating units within an event (Hz) |
 | `familyN.height.mean`, `.cv` | Event peak normalised by its spikes and duration (a.u.) |
 | `familyN.nSpikes.mean` | Spikes per participating unit per event |
-| `familyN.nSpikes.norm`, `.normTotal` | Share of participants' / of all spikes in these events |
-| `familyN.neuronsAct.mean`, `.cv` | Fraction of participating units active in an event |
+| `familyN.nSpikes.norm`, `.normTotal` | Share of the family participants' / of all spikes in these events |
+| `familyN.neuronsAct.mean`, `.cv` | Fraction of the family's participants active (≥ 1 spike) in an event |
 | `familyN.delay.mean`, `.cv` | Latency of each unit's first spike after event onset (ms) |
 | `familyN.distance.mean`, `.cv` | Spread of units' spikes around the event peak (ms) |
-| `familyN.nNeuron.totalBurst`, `.normRec` | Units in network events (count, fraction of all units) |
-| `familyN.nNeuron.Burst`, `.normBurst` | Units in this family (count, fraction of participants) |
+| `familyN.nNeuron.totalBurst`, `.normRec` | Participants of the condition, all families (count, fraction of all units) |
+| `familyN.nNeuron.Burst`, `.normBurst` | Participants of this family (count, fraction of the condition's participants) |
 
 ## Analysis only (no sorting)
 
@@ -320,7 +391,7 @@ To rerun QC and metrics, e.g. with other settings, from an archived sort
 `spike_times.npy`, `spike_clusters.npy`, `metadata.csv`, `recording_data.csv`:
 
 ```bash
-tar zxf mea-pipeline-v1.2.0.tar.gz
+tar zxf mea-pipeline-v1.3.0.tar.gz
 conda create -n MEA python=3.12 pip && conda activate MEA
 pip install -e mea-pipeline
 

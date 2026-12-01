@@ -183,3 +183,4 @@ compat:
   permutation_p:    plus_one     # plus_one ((1+hits)/(1+n)) | legacy_no_correction
   jaccard_empty:    zero         # zero | legacy_one (distance for two empty sets)
   scalar_scale:     robust       # robust (95th pct, clipped) | legacy_max
+  family_participants: per_family  # per_family (test per family) | legacy_all (every family gets all participants; v1.2)

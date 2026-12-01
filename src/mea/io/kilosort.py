@@ -3,6 +3,7 @@
 Unit-type selection is not done here; stage 5 applies it from config.
 """
 from __future__ import annotations
+import json
 from pathlib import Path
 
 import numpy as np
@@ -148,6 +149,15 @@ def import_kilosort(folder, name=None, source="Kilosort"):
         except Exception:                                    # noqa: BLE001
             waveforms = None
 
+    # chip/organoid: set by `mea split`; a whole chip is its own chip
+    prov_f = folder / "sort_provenance.json"
+    prov = {}
+    if prov_f.exists():
+        try:
+            prov = json.loads(prov_f.read_text())
+        except json.JSONDecodeError:
+            pass
+
     return Recording(
         name=name, t_ms=ordered, offsets=offsets, units=units,
         waveforms=waveforms,
@@ -156,5 +166,6 @@ def import_kilosort(folder, name=None, source="Kilosort"):
               "capabilities": sorted({"spikes", "conditions", "per_condition"}),
               "source": source, "t_step_ms": t_step_ms,
               "sampling_hz": fs, "n_cluster_original": int(ids.size),
-              "n_spikes_outside_conditions": int((~inside).sum())},
+              "n_spikes_outside_conditions": int((~inside).sum()),
+              "chip": str(prov.get("chip") or name), "organoid": str(prov.get("organoid") or "")},
     )

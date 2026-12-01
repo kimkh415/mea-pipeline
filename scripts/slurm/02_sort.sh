@@ -17,6 +17,7 @@
 # Env knobs:
 #   MEA_N_JOBS=1         binary-write workers (default: allocated CPUs; output identical)
 #   MEA_REUSE_SORT=1     relabel an existing sort instead of re-sorting
+#   MEA_SORT_ONLY=1      archive the sort in this job; no downstream (chips with several organoids)
 #   MEA_CONSTRAINT=...   GPU feature (default a100, set by submit_recording.sh; empty for none)
 #   MEA_SORT_FLAGS=...   extra run_kilosort4.py options, e.g. --n-blocks 8 for a smaller card
 set -euo pipefail
@@ -103,3 +104,9 @@ srun python "$REPO/scripts/slurm/run_kilosort4.py" \
 echo
 echo "=== what it actually used ==="
 echo "  sacct -j ${SLURM_JOB_ID:-<jobid>} --format=JobID,Elapsed,MaxRSS,State"
+
+# Sort-only runs archive here; otherwise the downstream job does
+if [[ -n "${MEA_SORT_ONLY:-}" ]]; then
+    echo; bash "$HERE/05_archive.sh" "$STEM"
+    echo; echo "next: draw the organoids on $MEA_FINAL/$STEM/pipeline/sort/$STEM (scripts/organoid_gui.py)"
+fi

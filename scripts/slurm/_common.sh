@@ -7,7 +7,7 @@
 #   $MEA_RESULTS/<prefix> mea run output  (default $MEA_SCRATCH/results)
 # Defaults below are the developer's; submit_samples.sh requires both roots.
 MEA_SCRATCH_DEFAULT="/n/netscratch/arlotta_lab/Users/kwanho/ks4"
-MEA_FINAL_DEFAULT="/net/bos-nfsisilon/ifs/rc_labs/arlotta_lab2/Users/kwanho/projects/MEA_pipeline_test/results/test"
+MEA_FINAL_DEFAULT="/n/lab_storage/arlotta_lab2/Users/kwanho/projects/MEA_pipeline_test/results/test"
 
 mea_paths() {
     export MEA_SCRATCH="${MEA_SCRATCH:-$MEA_SCRATCH_DEFAULT}"

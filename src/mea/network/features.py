@@ -26,6 +26,7 @@ def features(bursts, event_times, participants, member_mask, n_units_total,
     bursts        : list of event dicts (peak / start / last / peakAmp, sec)
     event_times   : event_times[unit][event] -> spike times in ms (padded window)
     participants  : 0-based unit indices belonging to this family
+    n_channels_bursting : participants of the condition (all families); normBurst = n_part / this
     member_mask   : which events belong to this family
     """
     member = np.asarray(member_mask, bool)

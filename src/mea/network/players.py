@@ -153,6 +153,60 @@ def statistics(trains, burst_labels, isi_burst_mean_ms, bursts, t_range_s,
     return participation, score
 
 
+def statistics_by_family(trains, burst_labels, isi_burst_mean_ms, bursts, t_range_s,
+                         streams, masks, candidates, n_shuffling=N_SHUFFLING,
+                         safe_k=SAFE_K, activity_final=ACTIVITY_THRESHOLD_FINAL):
+    """Participation test per family -> bool (n_families, n_ch).
+
+    `statistics` on each family's events, for candidate units only, on the same surrogates
+    (same RNG key). Floors are checked first; units that cannot pass are not shuffled.
+    """
+    n_ch = len(trains)
+    out = np.zeros((len(masks), n_ch), bool)
+    lo1, hi1 = _padded_windows(bursts, K_ONSET)
+    lo2, hi2 = _padded_windows(bursts, safe_k)
+    t0, t1 = sec_to_ms(t_range_s[0]), sec_to_ms(t_range_s[1])
+    dur = (t1 - t0) / 1000.0
+    fams = []
+    for m in masks:
+        m = np.asarray(m, bool)
+        fams.append((int(m.sum()), lo1[m], hi1[m], lo2[m], hi2[m],
+                     float(np.sum((hi2[m] - lo2[m]) / 1000.0))))
+
+    for ch in (int(c) for c in candidates):
+        t = trains[ch]
+        if t.size == 0:
+            continue
+        spikes_tot = int(np.searchsorted(t, t1, "left") - np.searchsorted(t, t0, "right"))
+        freq_tot = spikes_tot / dur if dur > 0 else 0.0
+        todo = []                       # (family, events joined, windows)
+        for f, (n_pk, a1, b1, a2, b2, win_in) in enumerate(fams):
+            if n_pk == 0:
+                continue
+            event = int((counts_in_windows(t, a1, b1) > 0).sum())
+            freq_in = int(counts_in_windows(t, a2, b2).sum()) / win_in if win_in > 0 else 0.0
+            ratio = freq_in / freq_tot if freq_tot > 0 else np.inf
+            if (event / n_pk > MIN_PARTICIPATION and event >= MIN_PARTICIPATION_ABS
+                    and ratio > activity_final):
+                todo.append((f, event, a1, b1))
+        if not todo:
+            continue
+
+        bin_ms, n_bin, widths, n_single = _shuffle_plan(
+            t, burst_labels[ch], isi_burst_mean_ms[ch], t_range_s)
+        rng = streams.for_item("participation", ch)
+        hits = np.empty((len(todo), n_shuffling), int)
+        for i in range(n_shuffling):
+            s, _ = shuffle_burst_times_ms(rng, t0, bin_ms, n_bin, widths, n_single)
+            s.sort()
+            for j, (_, _, a1, b1) in enumerate(todo):
+                hits[j, i] = int((counts_in_windows(s, a1, b1) > 0).sum())
+        for j, (f, event, _, _) in enumerate(todo):
+            if float((hits[j] < event).sum()) / n_shuffling >= STAT_THRESHOLD:
+                out[f, ch] = True
+    return out
+
+
 def event_spike_times(trains, bursts, k_pad=SAFE_K, asym=True):
     """Per-event, per-unit spike times in padded windows; returns (times, lo, hi).
 

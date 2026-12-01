@@ -27,3 +27,6 @@ results/
 .DS_Store
 .mea_repo
 .mea_env
+
+# Local agent worktrees
+.claude/

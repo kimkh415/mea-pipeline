@@ -1,4 +1,4 @@
-"""`mea` command line: plan, run, snake, conditions, compile, rawqc, import.
+"""`mea` command line: plan, run, snake, conditions, compile, rawqc, import, split.
 
 Recordings are discovered by suffix chain (`_raw`, `_cleaned`, `_QCmanual`, ...)
 and enter at their furthest state-bearing file; `--stage X` rewinds upstream of X.
@@ -336,6 +336,26 @@ def cmd_import(args):
     return 0
 
 
+def cmd_split(args):
+    """One sorter folder per organoid, from the GUI's organoids.json."""
+    from .organoids import split
+    regions = args.regions or str(Path(args.input) / "organoids.json")
+    if not Path(regions).exists():
+        print(f"{RED}no organoid map{OFF}: {regions} (draw it with scripts/organoid_gui.py)")
+        return 1
+    try:
+        r = split(args.input, regions, args.out)
+    except ValueError as e:
+        print(f"{RED}cannot split{OFF} {args.input}: {e}")
+        return 1
+    print(f"{r['prefix']}: {len(r['organoids'])} organoids")
+    for o in r["organoids"]:
+        print(f"   {o['id']:>12}  {o['n_units']:5d} units  {o['n_spikes']:>11,} spikes  -> {o['folder']}")
+    print(f"   left out: {r['n_units_unassigned']} of {r['n_units']} units, "
+          f"{r['n_spikes_unassigned']:,} of {r['n_spikes']:,} spikes (outside every region)")
+    return 0
+
+
 def main(argv=None):
     fmt = argparse.RawDescriptionHelpFormatter
     p = argparse.ArgumentParser(
@@ -555,6 +575,26 @@ def main(argv=None):
     q.add_argument("--out", required=True, metavar="DIR",
                    help="results root; the store is written to <DIR>/<recording>.mea/")
     q.set_defaults(fn=cmd_import)
+
+    # --------------------------------------------------------------- split
+    q = sub.add_parser(
+        "split", formatter_class=fmt,
+        help="split a chip's sort into one recording per organoid",
+        description="Write one sorter folder per organoid drawn in organoids.json "
+                    "(scripts/organoid_gui.py): <out>/<prefix>_<id>/, holding only "
+                    "that organoid's units and spikes.  The input is not changed.",
+        epilog=textwrap.dedent("""\
+            Units outside every region go into no organoid; the count is printed.
+            Run `mea run` on each folder as on any sorter output.
+
+            example:
+              mea split --input sorted/45_46_47_48_M2_DMSO --out sorted
+            """))
+    q.add_argument("--input", required=True, metavar="DIR", help="the chip's sorter folder")
+    q.add_argument("--regions", metavar="JSON", help="organoid map (default: <input>/organoids.json)")
+    q.add_argument("--out", required=True, metavar="DIR",
+                   help="root; each organoid is written to <DIR>/<prefix>_<id>/")
+    q.set_defaults(fn=cmd_split)
 
     # Accept --config/--set after the command too; SUPPRESS keeps a top-level value
     for q in sub.choices.values():

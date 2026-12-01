@@ -204,7 +204,25 @@ def _ff_of(cv_values, compat=None):
 
 
 # --- level C and driver ---
-def network_level(trains, bursts, feats, t_range_s, cfg, streams):
+def order_families(masks, fam_ch):
+    """Number families by participants, then events (clustering labels are arbitrary) -> masks, sets, labels."""
+    import numpy as np
+    order = sorted(range(len(masks)), key=lambda i: (-len(fam_ch[i]), -int(masks[i].sum()), i))
+    masks, fam_ch = [masks[i] for i in order], [fam_ch[i] for i in order]
+    label = np.zeros(len(masks[0]) if masks else 0, int)
+    for new, m in enumerate(masks, start=1):
+        label[m] = new
+    return masks, fam_ch, label
+
+
+def _progress(name, k, n, what):
+    """One progress line for the organoid GUI; only with MEA_PROGRESS set."""
+    import os
+    if os.environ.get("MEA_PROGRESS"):
+        print(f"progress: {name}|{k}|{n}|{what}", flush=True)
+
+
+def network_level(trains, bursts, feats, t_range_s, cfg, streams, name=None, at=(1, 1)):
     """Level C: network bursts and burst families for one condition.
 
     With no events, or clustering disabled, families/features/structure are None.
@@ -218,6 +236,8 @@ def network_level(trains, bursts, feats, t_range_s, cfg, streams):
     labels = [b.label for b in bursts]
     isi_mean = np.array([f.get("isi_mean", np.nan) for f in feats], float)
 
+    _progress(name, *at, f"network bursts: detecting population events, then testing each unit's "
+                         f"participation against {int(nb.get('n_surrogates', 500))} shuffled spike trains")
     det = ndet.run(trains, labels, isi_mean, t_range_s, streams,
                    threshold=float(nb.get("threshold_sd", 5.0)),
                    opt_distance=int(bool(nb.get("remove_echo", True))),
@@ -256,6 +276,8 @@ def network_level(trains, bursts, feats, t_range_s, cfg, streams):
         return {"detected": det, "families": None, "features": None,
                 "structure": None}
 
+    _progress(name, *at, f"burst families: clustering {n_ev} network bursts by shape and participating units "
+                         f"(permutation and bootstrap tests)")
     fams = nfam.cluster_events(
         scalar, pop, streams.for_item("families"),
         plus_one=compat.get("permutation_p", "plus_one") == "plus_one",
@@ -267,14 +289,35 @@ def network_level(trains, bursts, feats, t_range_s, cfg, streams):
         sil_threshold=float(cl.get("silhouette_threshold", 0.40)),
         has_secondary=det["Secondary"]["nBurst"] > 0, **kw)
 
+    masks = [fams["label"] == f for f in np.unique(fams["label"])]
+    # Participants per family: the test on that family's events, among all participants;
+    # one family, or legacy_all (MATLAB, v1.2), uses all participants
+    if len(masks) > 1 and compat.get("family_participants", "per_family") == "per_family":
+        _progress(name, *at, f"family participants: the same shuffle test on each of {len(masks)} families' "
+                             f"bursts alone")
+        member = npl.statistics_by_family(
+            trains, labels, isi_mean, det["IndivBurst"], t_range_s, streams, masks, ch,
+            n_shuffling=int(nb.get("n_surrogates", 500)),
+            safe_k=float(nb.get("safe_k") or npl.SAFE_K),
+            activity_final=float(nb.get("participation_final") or npl.ACTIVITY_THRESHOLD_FINAL))
+        masks, fam_ch, label = order_families(masks, [np.flatnonzero(m) for m in member])
+        fams = {**fams, "label": label}
+    else:
+        fam_ch = [ch] * len(masks)
+
+    _progress(name, *at, f"family features: size, amplitude, spread and delays of {len(masks)} "
+                         f"famil{'y' if len(masks) == 1 else 'ies'}")
     per_family, struct = [], []
-    for fam_id in np.unique(fams["label"]):
-        mask = fams["label"] == fam_id
-        per_family.append(nfeat.features(det["IndivBurst"], ev, ch, mask,
+    for i, (mask, fch) in enumerate(zip(masks, fam_ch), start=1):
+        if fch.size == 0:
+            import warnings
+            warnings.warn(f"{name or t_range_s}: family {i} ({int(mask.sum())} events) "
+                          "has no participants; its features are NaN")
+        per_family.append(nfeat.features(det["IndivBurst"], ev, fch, mask,
                                          len(trains), n_spk, ch.size, det["bin"]))
-        struct.append(nstruct.structure(det["IndivBurst"], ev, ch, mask, positions))
+        struct.append(nstruct.structure(det["IndivBurst"], ev, fch, mask, positions))
     return {"detected": det, "families": fams, "features": per_family,
-            "structure": struct}
+            "structure": struct, "family_participants": fam_ch}
 
 
 def run_recording(rec, cfg, streams=None):
@@ -282,7 +325,8 @@ def run_recording(rec, cfg, streams=None):
     from ..core.windows import restrict
     out = []
     window_s = float(cfg["experiment"]["window_s"])
-    for _, row in rec.conditions.iterrows():
+    n_cond = len(rec.conditions)
+    for k, (_, row) in enumerate(rec.conditions.iterrows(), start=1):
         t0, t1 = float(row["t0_s"]), float(row["t1_s"])
         if window_s > 0 and t0 < t1 - window_s:
             t0 = t1 - window_s
@@ -290,7 +334,11 @@ def run_recording(rec, cfg, streams=None):
         trains = [restrict(rec.train(i), rng_ms[0], rng_ms[1]) for i in range(rec.n_units)]
         n_field = np.array([t.size for t in trains], float)
         recL = np.full(rec.n_units, t1 - t0)
+        _progress(row["name"], k, n_cond, f"spiking: firing rate, Fano factor, local variation, "
+                                          f"entropy and pairwise STTC of {rec.n_units} units")
         sf = spike_features(trains, n_field, recL, rng_ms, cfg)
+        _progress(row["name"], k, n_cond, "single-unit bursting: detecting each unit's bursts, "
+                                          "bursting vs tonic")
         bursts = [detect(t, cfg) for t in trains]
         feats = [features(b) for b in bursts]
         bp = burst_populations(bursts, feats, cfg)
@@ -303,7 +351,7 @@ def run_recording(rec, cfg, streams=None):
                                  for i in range(rec.n_units)] \
                 if {"x", "y"}.issubset(rec.units.columns) else None
             entry["network"] = network_level(trains, bursts, feats,
-                                             (t0, t1), cfg, streams)
+                                             (t0, t1), cfg, streams, name=row["name"], at=(k, n_cond))
         out.append(entry)
     res = {"per_condition": out}
     res["metrics"] = metrics_table(res)      # saved as metrics.parquet
@@ -326,6 +374,14 @@ def run_recording(rec, cfg, streams=None):
     res["burst_participant"] = part
     res["burst_participation_p"] = part_p
     res["burst_participation_events"] = part_ev
+
+    # --- per-family participants, (condition, family, unit) ---
+    fam_sets = [(e.get("network") or {}).get("family_participants") or [] for e in out]
+    fam_part = np.zeros((len(out), max([len(s) for s in fam_sets] + [0]), rec.n_units), bool)
+    for k, sets in enumerate(fam_sets):
+        for f, idx in enumerate(sets):
+            fam_part[k, f, np.asarray(idx, int)] = True
+    res["family_participant"] = fam_part
 
     for key, dest in (("screen_meaningful", "burst_screen_meaningful"),
                       ("screen_bursting_fraction", "burst_screen_fraction")):
