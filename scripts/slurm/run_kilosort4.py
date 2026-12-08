@@ -150,21 +150,12 @@ def sort_block(recording, block, block_no, out_dir, params):
                 "different at this geometry. Confirm the chip model against "
                 "the datasheet before sorting.")
 
-    # Rough GPU memory floor (~8.2 GB per 512 channels); fail before writing the binary
-    need = 8.2 * sub.get_num_channels() / 512
+    # No memory check: peak grows with spike count; a card too small fails with CUDA OOM
     try:
         import torch
-        have = torch.cuda.mem_get_info()[1] / 1e9
-        print(f"    GPU {have:.0f} GB; {sub.get_num_channels()} channels need "
-              f"roughly {need:.0f} GB", flush=True)
-        if have < need:
-            raise SystemExit(
-                f"this GPU has {have:.0f} GB and {sub.get_num_channels()} "
-                f"channels are expected to need about {need:.0f} GB.\n"
-                "Either request a larger card, or split the array with "
-                "--n-blocks 8 -- which costs little on recordings made with "
-                "NeighborsScope NoNeighbors.")
-    except ImportError:
+        print(f"    GPU {torch.cuda.mem_get_info()[1] / 1e9:.0f} GB; "
+              f"{sub.get_num_channels()} channels", flush=True)
+    except (ImportError, RuntimeError):
         pass
 
     folder = out_dir / f"kilosort4_{block_no}"

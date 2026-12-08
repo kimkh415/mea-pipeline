@@ -110,6 +110,11 @@ that family's events (same test as for all events, on this family's events
 only). Values per unit below are over these units. Families are numbered
 by participants, most first: `family1` is the family most units join.
 
+`family0.` holds the same values for all events together, over all the
+condition's participants. It means the same thing in every recording and
+condition, whatever the number of families, so use it to compare them.
+With one family, `family0` = `family1`.
+
 - **`families.n_cluster`**: how many families.
 - **`families.quality`**: 2 = the split into families is clearly real, 1 = a
   smaller split is, 0 = there is just one kind of event.

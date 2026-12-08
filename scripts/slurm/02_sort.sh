@@ -12,7 +12,7 @@
 #
 #   sbatch 02_sort.sh <session-dir> <prefix>
 #
-# Output: $MEA_OUT/<prefix>. Needs ~65 GB GPU (A100 80GB) and ~476 GB scratch.
+# Output: $MEA_OUT/<prefix>. Needs a 48-80 GB GPU and ~476 GB scratch.
 # --mem=250G: bombcell's analyzer needs > 128G.
 # Env knobs:
 #   MEA_N_JOBS=1         binary-write workers (default: allocated CPUs; output identical)

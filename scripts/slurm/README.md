@@ -10,7 +10,7 @@ This page is what the scripts do.
 | `01_setup_env.sh` | finds or installs conda, builds the env (`MEA_CONDA_ENV`, recorded in `.mea_env`), finds or clones the repo | `gpu_test`, once, interactively |
 | `submit_samples.sh` | reads `samples.tsv` and `mea.env`, checks every line, calls `submit_recording.sh` per line | login node |
 | `submit_recording.sh` | submits one recording: `02` then `03`; `02` alone with `MEA_SORT_ONLY=1`; `04` with `--organoids` | login node |
-| `02_sort.sh` | Kilosort 4 + bombcell on one recording, via `run_kilosort4.py` | `gpu`, one A100 80 GB |
+| `02_sort.sh` | Kilosort 4 + bombcell on one recording, via `run_kilosort4.py` | `gpu`, one A100 (`MEA_CONSTRAINT`) |
 | `03_downstream.sh` | `mea run` (QC, metrics, figures) on the sorted output, then `05_archive.sh` | `shared` |
 | `04_organoids.sh` | `mea split` by `organoids.json`, then `03_downstream.sh` per organoid | `shared` |
 | `05_archive.sh` | copies one recording from scratch to `MEA_FINAL`; also run by hand after a killed downstream job | `shared` |
@@ -67,7 +67,7 @@ MEA_SORT_ONLY=1:  sort_<prefix>  (gpu): sort, then archive
 | | |
 |---|---|
 | sort sits idle after "Re-computing universal templates" | OpenBLAS thread-pool deadlock; `run_kilosort4.py` sets `OPENBLAS_NUM_THREADS=1` before any import |
-| GPU too small | the driver checks the card and stops before writing the binary |
+| GPU too small | CUDA out of memory during the sort; rerun with `MEA_CONSTRAINT=a100` |
 | out of scratch | `02_sort.sh` refuses at the start |
 | no conda env | `submit_recording.sh` refuses on the login node |
 | sort OOM-killed | `MEA_SORT_MEM=400G` |

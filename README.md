@@ -31,11 +31,11 @@ Chips with several organoids are sorted once, then measured per organoid
 
 Once, on FAS RC.
 
-1. Save `mea-pipeline-v1.3.0.tar.gz` in the directory where you want the
+1. Save `mea-pipeline-v1.3.1.tar.gz` in the directory where you want the
    pipeline, and extract it:
 
    ```bash
-   tar zxf mea-pipeline-v1.3.0.tar.gz          # creates mea-pipeline/
+   tar zxf mea-pipeline-v1.3.1.tar.gz          # creates mea-pipeline/
    ```
 
 2. Get a GPU session:
@@ -122,7 +122,7 @@ exported in your shell; `mea.env` wins over the shell, and `--scratch DIR` /
 | `MEA_KEEP_DAT` | – | `1`: keep the sort's raw binary (100s of GB) |
 | `MEA_ARCHIVE_PURGE` | – | `1`: delete a sort from scratch once it is copied to `MEA_FINAL` |
 | `MEA_CONDA_ENV` | `MEA`, or what setup recorded | Conda environment: a name, or a path |
-| `MEA_CONSTRAINT` | `a100` | GPU type the sort asks Slurm for (`--constraint`). The sort needs ~65 GB of GPU memory, and on FAS RC only the A100 nodes have 80 GB cards |
+| `MEA_CONSTRAINT` | `a100` | GPU type the sort asks Slurm for (`--constraint`). The sort typically needs a GPU with 48 GB of VRAM (rarely 60+ GB is needed). |
 
 </details>
 
@@ -367,7 +367,7 @@ metric tells you, in plain words: [METRICS.md](METRICS.md).
 | `network.background_fraction` | Median fraction of units active outside events |
 | `network.background_flag` | 1 = background high enough that chance overlap could pass as events |
 
-**Network burst families**: events grouped into families of similar events, one block per family (`family1.`, `family2.`, …). A family's *participants* are the units that pass the participation test on that family's events alone (with one family: all participants); the per-unit values below are over them. Families are numbered by participants, most first (ties: more events first).
+**Network burst families**: events grouped into families of similar events, one block per family (`family1.`, `family2.`, …). A family's *participants* are the units that pass the participation test on that family's events alone (with one family: all participants); the per-unit values below are over them. Families are numbered by participants, most first (ties: more events first). `family0.` is all events together, over all of the condition's participants: the same definition in every recording and condition, so use it to compare them.
 
 | Metric | Meaning |
 |---|---|
@@ -393,7 +393,7 @@ To rerun QC and metrics, e.g. with other settings, from an archived sort
 `spike_times.npy`, `spike_clusters.npy`, `metadata.csv`, `recording_data.csv`:
 
 ```bash
-tar zxf mea-pipeline-v1.3.0.tar.gz
+tar zxf mea-pipeline-v1.3.1.tar.gz
 conda create -n MEA python=3.12 pip && conda activate MEA
 pip install -e mea-pipeline
 

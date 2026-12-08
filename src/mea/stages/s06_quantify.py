@@ -274,7 +274,7 @@ def network_level(trains, bursts, feats, t_range_s, cfg, streams, name=None, at=
     # clustering.enabled: false skips families (saves little; detection dominates)
     if not cl.get("enabled", True):
         return {"detected": det, "families": None, "features": None,
-                "structure": None}
+                "structure": None, "features_all": base}
 
     _progress(name, *at, f"burst families: clustering {n_ev} network bursts by shape and participating units "
                          f"(permutation and bootstrap tests)")
@@ -317,7 +317,7 @@ def network_level(trains, bursts, feats, t_range_s, cfg, streams, name=None, at=
                                          len(trains), n_spk, ch.size, det["bin"]))
         struct.append(nstruct.structure(det["IndivBurst"], ev, fch, mask, positions))
     return {"detected": det, "families": fams, "features": per_family,
-            "structure": struct, "family_participants": fam_ch}
+            "structure": struct, "family_participants": fam_ch, "features_all": base}
 
 
 def run_recording(rec, cfg, streams=None):
@@ -438,6 +438,8 @@ def metrics_table(result):
             f = net["families"]
             _walk("", {"n_cluster": f.get("n_cluster"),
                        "quality": f.get("clusteringQuality")}, rows, "C_families")
+        if net.get("features_all"):       # family0: all events, all participants
+            _walk("", net["features_all"], rows, "C_family0")
         for i, feats in enumerate(net.get("features") or [], start=1):
             _walk("", feats, rows, f"C_family{i}")
         # Window and unit count on every row (MATLAB T_start, T_end, Number_Good_Clusters)
