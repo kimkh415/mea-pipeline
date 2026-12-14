@@ -242,6 +242,8 @@ class Runner:
         self.emit("done", 2, text=f"{len(r['organoids'])} folders; {r['n_units_unassigned']} units left out")
         rd.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, "-m", "mea.cli", "run", "--input", str(sd), "--out", str(rd)]
+        if os.environ.get("MEA_CONFIG"):                         # project settings (--config or mea.env)
+            cmd += ["--config", os.environ["MEA_CONFIG"]]
         env = {**os.environ, "MPLBACKEND": "Agg", "PYTHONUNBUFFERED": "1", "MEA_PROGRESS": "1"}
         with open(self.root / "run.log", "w") as log:
             log.write(" ".join(cmd) + "\n")
@@ -775,7 +777,12 @@ def main(argv=None):
                                       "sort, else <SORT_DIR>_organoids)")
     ap.add_argument("--save-only", action="store_true", help="no window: re-assign --regions and write")
     ap.add_argument("--run", action="store_true", help="no window: save, split and analyse each organoid")
+    ap.add_argument("--config", help="project settings file for the analysis, as MEA_CONFIG in mea.env")
     a = ap.parse_args(argv)
+    if a.config:
+        if not Path(a.config).is_file():
+            sys.exit(f"ERROR: no settings file at {a.config}")
+        os.environ["MEA_CONFIG"] = str(Path(a.config).resolve())
     d = Path(a.sort_dir).resolve()
     need = [f for f in ("metadata.csv", "recording_data.csv", "spike_times.npy", "spike_clusters.npy")
             if not (d / f).exists()]

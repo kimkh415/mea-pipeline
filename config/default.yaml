@@ -16,6 +16,9 @@ dataset:
   conditions:
     labels: [Baseline, Gabazine, CGP, DNQX, D-AP5, TTX]  # condition names; [] keeps filename labels
     match_ratio: 0.60           # fuzzy filename-to-label match threshold, 0-1
+    # dose read from the filename after the drug (compiled `dose` column): (number)(unit), case-insensitive;
+    # 0p5uM -> 0.5uM, µM -> uM; '' turns it off
+    dose_pattern: '(?<![\d.])(\d+(?:[.p]\d+)?)\s*([nuµm]M)(?![a-z])'
     roles:
       silencing: TTX            # silencing-control label; QC's TTX test is skipped (with a warning) if absent
       baseline: Baseline        # baseline condition label

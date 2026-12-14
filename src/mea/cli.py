@@ -4,7 +4,7 @@ Recordings are discovered by suffix chain (`_raw`, `_cleaned`, `_QCmanual`, ...)
 and enter at their furthest state-bearing file; `--stage X` rewinds upstream of X.
 """
 from __future__ import annotations
-import argparse, dataclasses, json, subprocess, sys, textwrap, time
+import argparse, dataclasses, json, subprocess, sys, textwrap, time, warnings
 
 import numpy as np
 from pathlib import Path
@@ -212,6 +212,7 @@ def cmd_conditions(args):
     """
     from .conditions import describe
     from . import conditions as C
+    from .dataset import label_conditions, condition_doses, condition_notes
     cfg = cfgmod.load(args.config, args.set)
     found = scan(args.input, cfg)
     shown = 0
@@ -227,9 +228,19 @@ def cmd_conditions(args):
                 print(f"   {r['index']:>3}  {r['name']:<52} {r['acquired']:<20} {r['modified']:<20}")
             try:
                 ordered, how = C.order_condition_files(paths, cfg)
+                names = [p.name for p in ordered]
+                with warnings.catch_warnings(record=True) as caught:
+                    warnings.simplefilter("always")
+                    labels = label_conditions(names, cfg)
+                doses = condition_doses(names, cfg)
+                shown_lab = [lab if lab != n else "?" for n, lab in zip(names, labels)]
+                w, wl = max(len(n) for n in names), max(len(l) for l in shown_lab + ["drug"])
                 print(f"   -> conditions in order ({how}):")
-                for i, p in enumerate(ordered, 1):
-                    print(f"        {i}. {p.name}")
+                print(f"           {'file':<{w}}  {'drug':<{wl}}  dose")
+                for i, (n, lab, dose) in enumerate(zip(names, shown_lab, doses), 1):
+                    print(f"        {i}. {n:<{w}}  {lab:<{wl}}  {dose}")
+                for note in [str(c.message) for c in caught] + condition_notes(names, cfg):
+                    print(f"   {YELLOW}check{OFF}: {note}")
             except ValueError as e:
                 print(f"   {RED}order is not usable{OFF}: {e}")
                 return 1

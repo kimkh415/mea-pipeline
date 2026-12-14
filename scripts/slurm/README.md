@@ -48,6 +48,8 @@ sort_<prefix>  (gpu)  --afterok-->  downstream_<prefix>  (shared): mea run, then
   exit status. A job killed for time or memory skips it: `sbatch 05_archive.sh
   <prefix>` from the project folder.
 - `MEA_MAIL`: a mail when the downstream job ends, and when a sort fails.
+- `MEA_CONFIG` (in `mea.env`): settings file passed to the sort and to `mea run`;
+  `submit_samples.sh` resolves it against the project folder and checks it loads.
 
 Chips with several organoids:
 

@@ -31,11 +31,11 @@ Chips with several organoids are sorted once, then measured per organoid
 
 Once, on FAS RC.
 
-1. Save `mea-pipeline-v1.3.1.tar.gz` in the directory where you want the
+1. Save `mea-pipeline-v1.4.0.tar.gz` in the directory where you want the
    pipeline, and extract it:
 
    ```bash
-   tar zxf mea-pipeline-v1.3.1.tar.gz          # creates mea-pipeline/
+   tar zxf mea-pipeline-v1.4.0.tar.gz          # creates mea-pipeline/
    ```
 
 2. Get a GPU session:
@@ -94,10 +94,20 @@ Drug names come from a list, `dataset.conditions.labels` in
 [`config/default.yaml`](config/default.yaml): `Gabazine`, `CGP`, `DNQX`,
 `D-AP5`, `TTX`. A file takes a drug's label when that name appears in the
 filename (case-insensitive); the file with none is the baseline. A file
-matching no name keeps its filename as the condition, and the run warns. So
-`D_AP5` (underscore) is not recognised as `D-AP5`: rename the file, or add the
-spelling or a new drug to the list. Conditions are ordered by the acquisition
-time stored in each file.
+naming two drugs gets both (`D-AP5+DNQX`). A file matching no name keeps its
+filename as the condition, and the run warns. So `D_AP5` (underscore) is not
+recognised as `D-AP5`: rename the file, or add the spelling or a new drug to
+the list ([project settings](#project-settings)). Conditions are ordered by the
+acquisition time stored in each file.
+
+**Doses** are read from the filename as number + unit (`10uM`, `0.5uM` or
+`0p5uM`, `100nM`, `1mM`) into the `dose` column of the metrics table
+(`150uM+30uM` for two drugs); blank when none is written. Each dose is its own
+condition with its own row. Check drugs and doses before submitting:
+
+```bash
+mea conditions --input /path/to/recording_directory   # per file: order, drug, dose, and anything unread
+```
 
 **2. `mea.env`**: where runs go.
 
@@ -117,6 +127,7 @@ exported in your shell; `mea.env` wins over the shell, and `--scratch DIR` /
 | Variable | Default | Controls |
 |---|---|---|
 | `MEA_REUSE_SORT` | – | `1`: keep the existing sort and only redo the steps after it (default: clear it and sort again) |
+| `MEA_CONFIG` | – | Project settings file ([below](#project-settings)) |
 | `MEA_MIN_BRW` | 2 | `.brw` files a recording needs to be submitted; `1` for single-condition runs |
 | `MEA_SORT_MEM` | 250G | Memory for the sort job |
 | `MEA_KEEP_DAT` | – | `1`: keep the sort's raw binary (100s of GB) |
@@ -126,8 +137,27 @@ exported in your shell; `mea.env` wins over the shell, and `--scratch DIR` /
 
 </details>
 
-Analysis settings (QC thresholds, metric windows, drug names) are in
-[`config/default.yaml`](config/default.yaml), with a comment on each.
+#### Project settings
+
+Analysis settings (QC thresholds, metric windows, drug names, dose pattern)
+are in [`config/default.yaml`](config/default.yaml), with a comment on each. To
+change any for a project, write a file in the project folder with only the
+keys that differ, and name it in `mea.env`:
+
+```yaml
+# project.yaml
+dataset:
+  conditions:
+    labels: [Baseline, Gabazine, CGP, DNQX, D-AP5, TTX, Bicuculline]
+```
+
+```bash
+# mea.env
+MEA_CONFIG=project.yaml
+```
+
+Every job uses it; `--dry-run` checks that it loads. For the organoid GUI, pass
+`--config project.yaml`.
 
 ### Without TTX, or baseline only
 
@@ -206,7 +236,8 @@ mea compile --input $MEA_FINAL --out compiled --samples sample_info.csv
 
 writes `compiled/compiled.wide.csv`: one row per recording × condition.
 `chip` and `organoid` follow `recording`: for a whole chip, `chip` is the
-recording and `organoid` is blank.
+recording and `organoid` is blank. `treatment` (drug) and `dose` follow
+`condition` (the file).
 `--samples` is optional: a CSV with a `recording` column (the prefix) and any
 columns you want next to it, which you can then filter and group on:
 
@@ -393,7 +424,7 @@ To rerun QC and metrics, e.g. with other settings, from an archived sort
 `spike_times.npy`, `spike_clusters.npy`, `metadata.csv`, `recording_data.csv`:
 
 ```bash
-tar zxf mea-pipeline-v1.3.1.tar.gz
+tar zxf mea-pipeline-v1.4.0.tar.gz
 conda create -n MEA python=3.12 pip && conda activate MEA
 pip install -e mea-pipeline
 

@@ -45,6 +45,15 @@ _RETIRED = {
 
 def _check(cfg):
     """Reject configs that ask for retired behaviour; warn on a lenient TTX bar."""
+    pat = ((cfg.get("dataset") or {}).get("conditions") or {}).get("dose_pattern")
+    if pat:
+        import re
+        try:
+            re.compile(pat)
+        except re.error as e:
+            raise ValueError(f"dataset.conditions.dose_pattern is not a valid regular "
+                             f"expression ({e}): {pat!r}") from None
+
     g = cfg.get("qc_general") or {}
     stale = [k for k in _RETIRED if k in g]
     if stale:

@@ -95,6 +95,7 @@ fi
 srun python "$REPO/scripts/slurm/run_kilosort4.py" \
     --data "$DATA_DIR" \
     --stem "$STEM" \
+    ${MEA_CONFIG:+--config "$MEA_CONFIG"} \
     --out "$RUN_DIR" \
     ${MEA_SORT_FLAGS:-} \
     --n-jobs "${MEA_N_JOBS:-${SLURM_CPUS_PER_TASK:-1}}" \

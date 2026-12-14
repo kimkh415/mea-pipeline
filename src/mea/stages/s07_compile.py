@@ -56,8 +56,8 @@ def _network_burst_counts(long):
 
 
 def collect(root, cfg):
-    """Long table of all stores: recording, condition, treatment, level, metric, value."""
-    from ..dataset import label_conditions
+    """Long table of all stores: recording, condition, treatment, dose, level, metric, value."""
+    from ..dataset import label_conditions, condition_doses
 
     frames = []
     for store in find_stores(root):
@@ -69,13 +69,15 @@ def collect(root, cfg):
         conds = list(dict.fromkeys(df["condition"]))
         labels = dict(zip(conds, label_conditions(conds, cfg)))
         df.insert(2, "treatment", df["condition"].map(labels))
+        doses = dict(zip(conds, condition_doses(conds, cfg)))
+        df.insert(3, "dose", df["condition"].map(doses).fillna(""))   # '' not NaN: pivot_table drops NaN keys
 
         for k, v in _provenance(store).items():
             df[k] = v
         frames.append(df)
 
     if not frames:
-        return pd.DataFrame(columns=["recording", "condition", "treatment",
+        return pd.DataFrame(columns=["recording", "condition", "treatment", "dose",
                                      "level", "metric", "value"])
     long = pd.concat(frames, ignore_index=True)
 
@@ -116,7 +118,7 @@ def public_names(long):
 
 
 # Leading columns of the wide table
-INDEX_COLS = ["recording", "chip", "organoid", "condition", "treatment",
+INDEX_COLS = ["recording", "chip", "organoid", "condition", "treatment", "dose",
               "t_start_s", "t_end_s", "n_units"]
 
 

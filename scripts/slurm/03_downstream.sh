@@ -8,6 +8,7 @@
 #SBATCH --error=logs/ks4-downstream-%j.err
 #
 # Run everything after the sort for one recording (mea plan, mea run), then archive.
+# MEA_CONFIG (from mea.env): project settings file passed to both.
 #
 #   sbatch --dependency=afterok:<sort-job> 03_downstream.sh <session-dir> <prefix>
 #
@@ -44,12 +45,12 @@ echo "=== $STEM, downstream job ${SLURM_JOB_ID:-interactive} on $(hostname) ==="
 
 rc=0
 echo; echo "=== 1. the sorter output is shaped as expected ==="
-mea plan --input "$SORTED" || rc=$?
+mea plan --input "$SORTED" ${MEA_CONFIG:+--config "$MEA_CONFIG"} || rc=$?
 if [[ $rc -eq 0 ]]; then
     echo; echo "=== 2. QC, metrics, figures ==="
     # Start clean: an earlier run's files would otherwise be archived as this run's
     [[ -n "$STEM" && "$RESULTS" == *"/$STEM" ]] && rm -rf "$RESULTS"
-    mea run --input "$SORTED" --out "$RESULTS" || rc=$?
+    mea run --input "$SORTED" --out "$RESULTS" ${MEA_CONFIG:+--config "$MEA_CONFIG"} || rc=$?
 fi
 
 cat <<MSG

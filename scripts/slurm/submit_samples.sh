@@ -16,6 +16,7 @@
 #
 # MEA_SCRATCH and MEA_FINAL are required, first from --scratch/--final, then mea.env
 # beside SAMPLES.tsv, then the environment. mea.env may set any MEA_* variable.
+# MEA_CONFIG in mea.env: a settings file (drug names, doses, QC) for every job; --dry-run checks it.
 # logs/ and a copy of this output (logs/submit_<time>.txt) go beside SAMPLES.tsv.
 set -euo pipefail
 
@@ -66,6 +67,23 @@ export MEA_SCRATCH MEA_FINAL
 source "$HERE/_common.sh"
 mea_paths
 
+# MEA_CONFIG: project settings file (only keys that differ from config/default.yaml), relative to the project
+CFG_NOTE=""
+if [[ -n "${MEA_CONFIG:-}" ]]; then
+    [[ "$MEA_CONFIG" == /* ]] || MEA_CONFIG="$PROJECT/$MEA_CONFIG"
+    [[ -f "$MEA_CONFIG" ]] || { echo "MEA_CONFIG: no file at $MEA_CONFIG" >&2; exit 2; }
+    export MEA_CONFIG
+    if env_exists; then
+        err="$( ( activate_env >/dev/null 2>&1
+                  PYTHONPATH="$(find_repo "$HERE")/src" python -c \
+                      'import sys; from mea import config; config.load(sys.argv[1])' "$MEA_CONFIG" ) 2>&1 )" || {
+            echo "MEA_CONFIG $MEA_CONFIG does not load:" >&2; echo "$err" | tail -5 >&2; exit 2; }
+        CFG_NOTE="(loads)"
+    else
+        CFG_NOTE="(not checked: no conda environment yet)"
+    fi
+fi
+
 # Check write access before queueing
 for d in "$MEA_SCRATCH" "$MEA_FINAL" "$PROJECT/logs"; do
     { mkdir -p "$d" && touch "$d/.write_test" && rm -f "$d/.write_test"; } 2>/dev/null || {
@@ -79,6 +97,7 @@ echo "list      $LIST"
 echo "scratch   $MEA_SCRATCH   ($SRC_SCRATCH)"
 echo "final     $MEA_FINAL   ($SRC_FINAL)"
 echo "logs      $PROJECT/logs"
+[[ -n "${MEA_CONFIG:-}" ]] && echo "config    $MEA_CONFIG   $CFG_NOTE"
 [[ $DRY -eq 1 ]] && echo "MODE      dry run -- nothing will be submitted"
 [[ $ORG -eq 1 ]] && echo "MODE      organoids: split each archived sort by organoids.json, metrics per organoid"
 [[ -n "${MEA_SORT_ONLY:-}" ]] && echo "MODE      sort only: archive the sort, no downstream"
