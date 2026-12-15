@@ -148,7 +148,19 @@ keys that differ, and name it in `mea.env`:
 # project.yaml
 dataset:
   conditions:
-    labels: [Baseline, Gabazine, CGP, DNQX, D-AP5, TTX, Bicuculline]
+    labels: [Baseline, Gabazine, CGP, DNQX, D-AP5, TTX]     # drug names (default)
+    dose_pattern: '(?<![\d.])(\d+(?:[.p]\d+)?)\s*([nuµm]M)(?![a-z])'   # dose: number + unit (default)
+qc_general:
+  min_rate_hz: 0.10        # silent cut: dropped if no condition exceeds it (default 0.03 Hz)
+qc_manual:
+  min_activity_hz: 0.20    # activity floor: dropped if below in every condition (default 0.04 Hz)
+qc_crosstalk:              # duplicate check: coincidence % that triggers a test (default 8 / 4)
+  pct_burst: 4
+  pct_nonburst: 4
+  pct_total: 4
+  screen_burst: 2
+  screen_nonburst: 2
+  screen_total: 2
 ```
 
 ```bash
